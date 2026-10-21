@@ -86,3 +86,12 @@ docstrings.
   timeout and no cache or automatic retries.
 - `scrape_words` runs all words concurrently via `asyncio.gather`, sharing a
   single browser instance (mirrors the original Node scraper's behavior).
+
+### Trademark audio failures
+
+For pronunciation groups used exclusively by entries with a head-level
+`REGISTERLAB` of `trademark` (case-insensitive), an audio download failure
+logs a warning and leaves only that accent's audio field empty (`None`).
+British and American audio are attempted independently. Pronunciation text
+and successful audio are retained. Groups shared with ordinary entries remain
+strict, and disk-write errors still propagate. Audio timeouts are unchanged.

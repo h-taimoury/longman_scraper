@@ -89,7 +89,7 @@ def parse_homonym_num(entry_el: Tag) -> int | None:
     """Extract Longman's homonym number from the entry head.
 
     HOMNUM distinguishes separate dictionary entries for the same headword. For example the word 'lie' has two verb entries in Longman. So part of speech is not sufficient to distinguish them. This is why I decided to store this data too. It is entry-level data, not a sense number.
-    Each entry has a HOMNUM, starting at 1 for the first entry of a given headword and incrementing for each subsequent entry.
+    Some entries have no HOMNUM; source_entry_id distinguishes those entries.
     """
     homnum_el = entry_el.select_one("span.Head > span.HOMNUM")
     if homnum_el is None:
@@ -118,3 +118,18 @@ def parse_level(entry_el: Tag) -> dict[str, str] | None:
     if not tooltip or not indicator:
         return None
     return {"tooltip": tooltip, "indicator": indicator}
+
+
+def parse_source_entry_id(entry_el: Tag) -> str:
+    """Preserve the source entry anchor, falling back to a source sense anchor."""
+    # "Junior" has two entries without HOMNUM, but with different entry IDs.
+    # Some entries (e.g. adjective "junior") only have an ID on their first sense.
+    from ..exceptions import ScrapeError
+
+    entry = entry_el if "Entry" in entry_el.get("class", []) else entry_el.select_one(".ldoceEntry.Entry")
+    if entry is not None and entry.get("id"):
+        return f"entry:{entry['id']}"
+    sense = entry_el.select_one(".Sense[id]")
+    if sense is not None and sense.get("id"):
+        return f"sense:{sense['id']}"
+    raise ScrapeError(f"No source entry or sense ID found for {parse_word(entry_el)!r}; cannot identify this entry safely.")

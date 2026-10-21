@@ -26,6 +26,7 @@ the part of speech of the entry that owns that group's phonetics.
 
 from __future__ import annotations
 
+import logging
 import re
 
 from bs4.element import Tag
@@ -34,6 +35,9 @@ from playwright.async_api import Page
 from . import head
 from ..audio import download_audio, save_audio
 from ..schema import Pronunciation
+from ..exceptions import AudioDownloadError
+
+logger = logging.getLogger(__name__)
 
 _WHITESPACE = re.compile(r"\s+")
 
@@ -115,12 +119,25 @@ async def _build_pronunciation(
     br_filename = f"{base_name}_Br.mp3" if br_url else None
     am_filename = f"{base_name}_Am.mp3" if am_url else None
 
-    if br_url and br_filename:
-        data = await download_audio(page, br_url)
-        save_audio(audio_dir, br_filename, data)
-    if am_url and am_filename:
-        data = await download_audio(page, am_url)
-        save_audio(audio_dir, am_filename, data)
+    async def download_accent(url: str | None, filename: str | None, accent: str) -> str | None:
+        if not url or not filename:
+            return None
+        try:
+            data = await download_audio(page, url)
+        except AudioDownloadError as error:
+            if error.status_code not in (404, 410):
+                raise
+            logger.warning(
+                "Entry %s: %s audio missing at %s; leaving field empty: %s",
+                head.parse_word(owner_el), accent, url, error,
+            )
+            return None
+        # Disk errors must still fail the scrape, even when missing remote audio is tolerated.
+        save_audio(audio_dir, filename, data)
+        return filename
+
+    br_filename = await download_accent(br_url, br_filename, "British")
+    am_filename = await download_accent(am_url, am_filename, "American")
 
     return Pronunciation(
         text=pronunciation_text,

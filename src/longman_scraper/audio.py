@@ -21,7 +21,7 @@ from .exceptions import AudioDownloadError
 _FETCH_AND_ENCODE_JS = """async (url) => {
     const res = await fetch(url);
     if (!res.ok) {
-        throw new Error('HTTP ' + res.status);
+        return {status: res.status, encoded: null};
     }
     const buf = await res.arrayBuffer();
     const bytes = new Uint8Array(buf);
@@ -29,7 +29,7 @@ _FETCH_AND_ENCODE_JS = """async (url) => {
     for (let i = 0; i < bytes.byteLength; i++) {
         binary += String.fromCharCode(bytes[i]);
     }
-    return btoa(binary);
+    return {status: res.status, encoded: btoa(binary)};
 }"""
 
 
@@ -39,11 +39,14 @@ async def download_audio(page: Page, url: str) -> bytes:
     Raises AudioDownloadError if the fetch fails or the response isn't ok.
     """
     try:
-        encoded: str = await page.evaluate(_FETCH_AND_ENCODE_JS, url)
+        result = await page.evaluate(_FETCH_AND_ENCODE_JS, url)
     except Exception as error:  # noqa: BLE001 - re-raised as a typed error
         raise AudioDownloadError(url, error) from error
 
-    return base64.b64decode(encoded)
+    status = result["status"]
+    if not 200 <= status < 300:
+        raise AudioDownloadError(url, RuntimeError(f"HTTP {status}"), status_code=status)
+    return base64.b64decode(result["encoded"])
 
 
 def save_audio(directory: str, filename: str, data: bytes) -> str:

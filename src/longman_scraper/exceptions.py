@@ -28,7 +28,8 @@ class PageLoadError(ScrapeError):
 class AudioDownloadError(ScrapeError):
     """Raised when a pronunciation audio file fails to download."""
 
-    def __init__(self, url: str, original_error: Exception) -> None:
+    def __init__(self, url: str, original_error: Exception, *, status_code: int | None = None) -> None:
+        self.status_code = status_code
         self.url = url
         self.original_error = original_error
         super().__init__(f"Failed to download audio from {url}: {original_error}")

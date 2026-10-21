@@ -73,6 +73,9 @@ class Entry:
     register: str | None = None
     senses: list[Sense] = field(default_factory=list)
     level: dict[str, str] | None = None
+    # Longman's two unnumbered "Junior" entries need distinct source anchors;
+    # word, part of speech, and homonym_num alone cannot identify them.
+    source_entry_id: str | None = None
 
 
 @dataclass

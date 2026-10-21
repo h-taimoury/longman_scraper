@@ -70,6 +70,7 @@ async def _parse_entry(
         part_of_speech=part_of_speech,
         pronunciation=pronunciation,
         homonym_num=head.parse_homonym_num(entry_el),
+        source_entry_id=head.parse_source_entry_id(entry_el),
         frequency=head.parse_frequency(entry_el),
         level=head.parse_level(entry_el),
         inflections=head.parse_inflections(entry_el),
