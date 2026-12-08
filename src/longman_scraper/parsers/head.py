@@ -13,6 +13,29 @@ from .._text import clean_text
 BASE_AUDIO_HOST = "https://www.ldoceonline.com"
 
 
+def parse_variant(entry_el: Tag) -> dict[str, str]:
+    """Keep the first spelling variant, in document order."""
+    def text(variant: Tag, selector: str) -> str:
+        element = variant.select_one(selector)
+        return clean_text(element.get_text()) if element is not None else ""
+
+    for variant in entry_el.select("span.Head .Variant, span.Head .AmEVariant, span.Head .BrEVariant"):
+        word = text(variant, ".LEXVAR, .ORTHVAR")
+        if not word:
+            continue
+        classes = variant.get("class", [])
+        kind = "american" if "AmEVariant" in classes else "british" if "BrEVariant" in classes else "general"
+        # Scope region and pronunciation to the variant, never the main headword.
+        # Preserve the entire PronCodes text, including slashes and the $ separator.
+        return {
+            "kind": kind,
+            "word": word,
+            "pronunciation": text(variant, ".PronCodes"),
+            "region": text(variant, ".GEO, .geo"),
+        }
+    return {}
+
+
 def parse_word(entry_el: Tag) -> str:
     """Extract the head word, e.g. "book". Falls back to phrasal-verb head."""
     hwd_el = entry_el.select_one("span.Head span.HWD")

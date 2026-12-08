@@ -76,6 +76,7 @@ class Entry:
     # Longman's two unnumbered "Junior" entries need distinct source anchors;
     # word, part of speech, and homonym_num alone cannot identify them.
     source_entry_id: str | None = None
+    variant: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass

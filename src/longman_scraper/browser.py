@@ -56,7 +56,12 @@ async def open_word_page(
     page = await browser.new_page()
     try:
         await page.route("**/*", _block_unnecessary_resources)
-        await page.goto(url, timeout=timeout_ms, wait_until="domcontentloaded")
+        response = await page.goto(url, timeout=timeout_ms, wait_until="domcontentloaded")
+        # A blocked page (e.g. method returning 403) has no dictionary entries,
+        # but must not be misreported as a missing word. Keep genuine 404s on
+        # the existing word-not-found path.
+        if response is not None and response.status >= 400 and response.status != 404:
+            raise RuntimeError(f"Longman returned HTTP {response.status} for {url}")
         print(f"  [fetch] done in {time.monotonic() - start:.2f}s", flush=True)
         return page
     except Exception as error:  # noqa: BLE001 - re-raised as a typed error

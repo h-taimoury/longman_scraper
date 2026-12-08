@@ -29,7 +29,20 @@ async def parse_word_page(
     """
     soup = BeautifulSoup(html, "lxml")
     dictentry_els = soup.select(DICTENTRY_SELECTOR)
-    non_business_els = [el for el in dictentry_els if not _is_business_entry(el)]
+    non_business_els = []
+    for wrapper in dictentry_els:
+        # Longman's "method" nests a business dictentry inside the ordinary
+        # wrapper. Parse the owned entry itself so neither its head nor senses
+        # are discarded or contaminated by a neighboring/nested entry.
+        owned_entry = next((
+            el for el in wrapper.select(".ldoceEntry.Entry, .bussdictEntry")
+            if el.find_parent("span", class_="dictentry") is wrapper
+        ), None)
+        if owned_entry is not None:
+            if "bussdictEntry" not in owned_entry.get("class", []):
+                non_business_els.append(owned_entry)
+        elif not _is_business_entry(wrapper):
+            non_business_els.append(wrapper)
 
     pronunciations = await resolve_pronunciations(
         non_business_els, page, audio_dir, word
@@ -71,6 +84,7 @@ async def _parse_entry(
         pronunciation=pronunciation,
         homonym_num=head.parse_homonym_num(entry_el),
         source_entry_id=head.parse_source_entry_id(entry_el),
+        variant=head.parse_variant(entry_el),
         frequency=head.parse_frequency(entry_el),
         level=head.parse_level(entry_el),
         inflections=head.parse_inflections(entry_el),
